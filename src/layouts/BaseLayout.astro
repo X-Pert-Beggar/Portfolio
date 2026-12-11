@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions';
 import SEO from '../components/SEO.astro';
 import { getLang, stripLang, localizePath, languages, ui } from '../i18n';
+import '../styles/global.css';
 
 interface Props {
     title: string;
@@ -444,7 +445,3 @@ const langLinks = languages.map((code) => ({
     </script>
 </body>
 </html>
-
-<style is:global>
-    @import '../styles/global.css';
-</style>

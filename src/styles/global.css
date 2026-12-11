@@ -946,6 +946,14 @@ body.page-glitch .main-footer {
         width: 100%;
     }
     .side-panel, .center-flow, .center-flow-project { width: 100%; height: auto; border: none; padding: 20px; }
+    .main-layout-wrapper:has(.center-flow-project) > .center-flow-project,
+    .main-layout-wrapper:has(.center-flow-project) > .side-panel.right {
+        width: 100%;
+        flex: 0 0 100%;
+    }
+    body, .side-panel, .center-flow, .center-flow-project {
+        background: #350400;
+    }
     .project-large-title { font-size: 40px; letter-spacing: -2px; }
     .case-grid { grid-template-columns: 1fr; gap: 20px; }
 
