@@ -155,13 +155,13 @@ const pad = (n: number) => String(n).padStart(2, '0');
     }
 
     a.work-item:hover {
-        background-color: #FFB265;
-        color: #1a1a1a;
+        background-color: var(--accent-red);
+        color: var(--accent-hover-text);
     }
 
     a.work-item:hover .work-item-tags,
     a.work-item:hover .work-item-arrow {
-        color: #1a1a1a;
+        color: var(--accent-hover-text);
     }
 
     a.work-item:hover .work-item-arrow {
@@ -170,14 +170,22 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
     /* Projet actuellement affiché */
     a.work-item[aria-current="page"] {
-        box-shadow: inset 2px 0 0 var(--text-main);
+        box-shadow: inset 2px 0 0 var(--accent-red);
         margin-left: -1px;
         padding-left: 15px;
-        background-color: var(--card-bg);
+        background-color: var(--active-red);
+        color: var(--accent-red);
+    }
+
+    a.work-item[aria-current="page"] .work-item-name,
+    a.work-item[aria-current="page"] .work-item-tags,
+    a.work-item[aria-current="page"] .work-item-arrow {
+        color: var(--accent-red);
     }
 
     a.work-item[aria-current="page"]:hover {
-        background-color: #FFB265;
+        background-color: var(--active-red);
+        color: var(--accent-red);
     }
 
     /* Projet sans page (pas de lien) */

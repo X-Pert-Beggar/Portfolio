@@ -38,32 +38,24 @@ const langLinks = languages.map((code) => ({
     <!-- Preload fonts critiques -->
     <link rel="preload" href="/fonts/jetbrains-mono-regular.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
-    <ClientRouter />
     <script is:inline>
-        // Script bloquant - s'exécute AVANT le rendu pour éviter le flash
-        (function() {
-            function getTheme() {
-                const stored = localStorage.getItem('theme');
-                if (stored) return stored === 'dark';
-                return window.matchMedia('(prefers-color-scheme: dark)').matches;
-            }
-            if (getTheme()) {
-                document.documentElement.classList.add('dark-mode');
-            }
-        })();
+        const savedTheme = localStorage.getItem('portfolio-theme');
+        if (savedTheme === 'dark') document.documentElement.classList.add('dark-mode');
+        else if (!savedTheme) localStorage.setItem('portfolio-theme', 'red');
 
-        // Préserver le thème ET préparer les animations lors des ViewTransitions
-        document.addEventListener('astro:before-swap', (e) => {
-            // Préserver le thème
-            const isDark = document.documentElement.classList.contains('dark-mode');
-            e.newDocument.documentElement.classList.toggle('dark-mode', isDark);
+        if (localStorage.getItem('portfolio-crt') === 'off') {
+            document.documentElement.classList.add('crt-off');
+        }
 
-            // S'assurer que les colonnes de la nouvelle page sont prêtes pour l'animation
-            e.newDocument.querySelectorAll('.side-panel, .center-flow, .center-flow-project').forEach(el => {
-                el.classList.remove('animated');
-            });
-        });
+        document.documentElement.style.setProperty('--bg-page', savedTheme === 'dark' ? '#000000' : '#580606');
+        document.documentElement.style.setProperty(
+            '--page-background',
+            savedTheme === 'dark'
+                ? '#000000'
+                : 'linear-gradient(180deg, #350400 0%, #030200 100%)'
+        );
     </script>
+    <ClientRouter />
 </head>
 <body class="portfolio-layout">
     <header class="main-header fixed-top">
@@ -92,6 +84,15 @@ const langLinks = languages.map((code) => ({
                 )}
             </div>
             <div class="header-right">
+                <button
+                    type="button"
+                    class="crt-toggle"
+                    aria-label={t.crtOn}
+                    aria-pressed="true"
+                    title={t.crtLabel}
+                >
+                    CRT
+                </button>
                 <nav class="lang-switch" aria-label={t.langSwitchLabel}>
                     {langLinks.map((link) => (
                         <a
@@ -109,6 +110,8 @@ const langLinks = languages.map((code) => ({
             </div>
         </div>
     </header>
+
+    <canvas id="crt-noise" aria-hidden="true"></canvas>
 
     <slot />
 
@@ -133,14 +136,6 @@ const langLinks = languages.map((code) => ({
 
     <script>
         // === INITIALISATIONS UNIQUES (une seule fois) ===
-
-        // Theme toggle - écoute système
-        const darkModeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        darkModeMediaQuery.addEventListener('change', (e) => {
-            if (!localStorage.getItem('theme')) {
-                document.documentElement.classList.toggle('dark-mode', e.matches);
-            }
-        });
 
         // Custom cursor (créé une seule fois)
         let cursor: HTMLElement;
@@ -178,60 +173,154 @@ const langLinks = languages.map((code) => ({
             mousePosY = e.clientY;
         });
 
+        // === CONSERVER LE THÈME PENDANT LES TRANSITIONS ASTRO ===
+        document.addEventListener('astro:before-swap', event => {
+            const isDark = document.documentElement.classList.contains('dark-mode');
+            const isCrtOff = document.documentElement.classList.contains('crt-off');
+            event.newDocument.documentElement.classList.toggle('dark-mode', isDark);
+            event.newDocument.documentElement.classList.toggle('crt-off', isCrtOff);
+
+            const savedTheme = localStorage.getItem('portfolio-theme');
+            event.newDocument.documentElement.style.setProperty('--bg-page', savedTheme === 'dark' ? '#000000' : '#580606');
+            event.newDocument.documentElement.style.setProperty(
+                '--page-background',
+                savedTheme === 'dark' ? '#000000' : 'linear-gradient(180deg, #350400 0%, #030200 100%)'
+            );
+        });
+
         // === INITIALISATIONS À CHAQUE PAGE ===
 
-        function initPage() {
+        let pageGlitchReady = false;
+        let pageGlitchTimer: number | undefined;
 
-            // Theme toggle button
-            const toggle = document.querySelector('.toggle-switch');
+        function triggerPageGlitch() {
+            if (!pageGlitchReady || document.body.classList.contains('page-glitch')) return;
+            document.body.classList.remove('page-glitch');
+            void document.body.offsetWidth;
+            document.body.classList.add('page-glitch');
+            window.clearTimeout(pageGlitchTimer);
+            pageGlitchTimer = window.setTimeout(() => {
+                document.body.classList.remove('page-glitch');
+            }, 600);
+        }
+
+        function initCrtNoise() {
+            const canvas = document.querySelector<HTMLCanvasElement>('#crt-noise');
+            if (!canvas || canvas.hasAttribute('data-init')) return;
+
+            const context = canvas.getContext('2d', { alpha: true });
+            if (!context) {
+                console.error('Unable to initialize the CRT noise overlay: Canvas 2D is unavailable.');
+                return;
+            }
+
+            canvas.setAttribute('data-init', 'true');
+            const width = 320;
+            const height = 180;
+            const pixels = context.createImageData(width, height);
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+            canvas.width = width;
+            canvas.height = height;
+
+            const drawNoise = () => {
+                const disabled =
+                    document.hidden ||
+                    reducedMotion.matches ||
+                    document.documentElement.classList.contains('crt-off');
+
+                if (!disabled) {
+                    const data = pixels.data;
+                    for (let index = 0; index < data.length; index += 4) {
+                        const shade = Math.floor(Math.random() * 256);
+                        data[index] = shade;
+                        data[index + 1] = shade;
+                        data[index + 2] = shade;
+                        data[index + 3] = 255;
+                    }
+                    context.putImageData(pixels, 0, 0);
+                }
+
+                window.setTimeout(drawNoise, disabled ? 1000 : 120);
+            };
+
+            drawNoise();
+        }
+
+        function initPage() {
+            initCrtNoise();
+
+            // Bascule dark mode
+            const toggle = document.querySelector<HTMLElement>('.toggle-switch');
             if (toggle && !toggle.hasAttribute('data-init')) {
                 toggle.setAttribute('data-init', 'true');
-                toggle.addEventListener('click', () => {
+                toggle.setAttribute('role', 'button');
+                toggle.setAttribute('tabindex', '0');
+
+                const syncToggle = () => {
                     const isDark = document.documentElement.classList.contains('dark-mode');
-                    document.documentElement.classList.toggle('dark-mode', !isDark);
-                    localStorage.setItem('theme', !isDark ? 'dark' : 'light');
-                });
-            }
+                    toggle.setAttribute('aria-pressed', String(isDark));
+                    toggle.setAttribute('aria-label', isDark ? 'Activer le mode rouge' : 'Activer le mode sombre');
+                };
 
-            // Logo Eye Animation
-            const logoBox = document.querySelector('.logo-box');
-            const eyeBall = document.querySelector('.logo-box svg circle') as SVGCircleElement | null;
+                const switchTheme = () => {
+                    const isDark = document.documentElement.classList.toggle('dark-mode');
+                    localStorage.setItem('portfolio-theme', isDark ? 'dark' : 'red');
+                    document.documentElement.style.setProperty('--bg-page', isDark ? '#000000' : '#580606');
+                    document.documentElement.style.setProperty(
+                        '--page-background',
+                        isDark ? '#000000' : 'linear-gradient(180deg, #350400 0%, #030200 100%)'
+                    );
+                    syncToggle();
 
-            if (logoBox && eyeBall && !logoBox.hasAttribute('data-init')) {
-                logoBox.setAttribute('data-init', 'true');
-                eyeBall.style.transition = "transform 0.1s ease-out";
+                    document.body.classList.remove('page-glitch');
+                    void document.body.offsetWidth;
+                    document.body.classList.add('page-glitch');
+                    window.setTimeout(() => document.body.classList.remove('page-glitch'), 600);
+                };
 
-                window.addEventListener('mousemove', (e: MouseEvent) => {
-                    const rect = logoBox.getBoundingClientRect();
-                    const centerX = rect.left + rect.width / 2;
-                    const centerY = rect.top + rect.height / 2;
-                    const dx = e.clientX - centerX;
-                    const dy = e.clientY - centerY;
-                    const distance = Math.hypot(dx, dy);
-                    const maxMove = 4;
-                    const pull = Math.min(maxMove, distance / 20);
-                    const angle = Math.atan2(dy, dx);
-                    const ball = document.querySelector('.logo-box svg circle') as SVGCircleElement | null;
-                    if (ball) {
-                        ball.style.transform = `translate(${Math.cos(angle) * pull}px, ${Math.sin(angle) * pull}px)`;
+                toggle.addEventListener('click', switchTheme);
+                toggle.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        switchTheme();
                     }
                 });
+                syncToggle();
             }
 
-            // Fade-in columns - ANIMATION D'ENTRÉE
-            const columns = document.querySelectorAll('.side-panel, .center-flow, .center-flow-project');
-            columns.forEach((col, index) => {
-                const element = col as HTMLElement;
-                // Reset - retire la classe animée
-                element.classList.remove('animated');
+            // Global CRT filter toggle
+            const crtToggle = document.querySelector<HTMLButtonElement>('.crt-toggle');
+            if (crtToggle && !crtToggle.hasAttribute('data-init')) {
+                crtToggle.setAttribute('data-init', 'true');
+                const syncCrtToggle = () => {
+                    const isOff = document.documentElement.classList.contains('crt-off');
+                    crtToggle.setAttribute('aria-pressed', String(!isOff));
+                    crtToggle.setAttribute(
+                        'aria-label',
+                        isOff ? {fr: 'Activer l’effet CRT', en: 'Enable CRT effect'}[document.documentElement.lang === 'en' ? 'en' : 'fr'] : {fr: 'Désactiver l’effet CRT', en: 'Disable CRT effect'}[document.documentElement.lang === 'en' ? 'en' : 'fr']
+                    );
+                };
+                const switchCrt = () => {
+                    const isOff = document.documentElement.classList.toggle('crt-off');
+                    localStorage.setItem('portfolio-crt', isOff ? 'off' : 'on');
+                    syncCrtToggle();
+                };
+                crtToggle.addEventListener('click', switchCrt);
+                syncCrtToggle();
+            }
 
-                // Applique la transition avec délai
-                element.style.transition = `opacity 0.6s ease ${index * 0.15}s, transform 0.6s ease ${index * 0.15}s`;
-
-                // Déclenche l'animation au prochain frame
-                requestAnimationFrame(() => {
-                    element.classList.add('animated');
-                });
+            // L'index garde son reveal lent; les pages projet utilisent uniquement le glitch court.
+            const isIndex = window.location.pathname === '/' || window.location.pathname === '/en/';
+            document.querySelectorAll('.side-panel, .center-flow, .center-flow-project').forEach(col => {
+                if (!isIndex) {
+                    col.classList.add('animated');
+                    (col as HTMLElement).style.transition = 'none';
+                    (col as HTMLElement).style.opacity = '1';
+                    (col as HTMLElement).style.transform = 'none';
+                } else {
+                    col.classList.add('animated');
+                }
             });
 
             // Cursor + card hover
@@ -335,23 +424,13 @@ const langLinks = languages.map((code) => ({
                 }
             });
 
-            // Fade-in reveal for images/videos
-            const fadeObserver = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('active');
-                        fadeObserver.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.1 });
-
-            document.querySelectorAll('.project-image, .project-video').forEach(el => {
-                if (!el.classList.contains('reveal-fade')) {
-                    el.classList.add('reveal-fade');
-                    fadeObserver.observe(el);
-                }
-            });
+            triggerPageGlitch();
         }
+
+        // Autorise le glitch après le premier affichage stabilisé
+        window.setTimeout(() => {
+            pageGlitchReady = true;
+        }, 500);
 
         // Exécuter au premier chargement ET à chaque navigation
         document.addEventListener('astro:page-load', initPage);

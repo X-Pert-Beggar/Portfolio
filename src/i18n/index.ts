@@ -45,6 +45,9 @@ export const ui = {
         projectDescription: 'Description du projet',
         credits: 'Crédits',
         videoFallback: 'Votre navigateur ne supporte pas la lecture de vidéos.',
+        crtLabel: 'Effet écran cathodique',
+        crtOn: 'Désactiver l’effet CRT',
+        crtOff: 'Activer l’effet CRT',
     },
     en: {
         defaultDescription: 'Portfolio of Frédéric Vanhoolant, UX/UI Designer and Web Developer.',
@@ -59,5 +62,8 @@ export const ui = {
         projectDescription: 'Project description',
         credits: 'Credits',
         videoFallback: 'Your browser does not support video playback.',
+        crtLabel: 'Cathode ray tube effect',
+        crtOn: 'Disable CRT effect',
+        crtOff: 'Enable CRT effect',
     },
 } as const;

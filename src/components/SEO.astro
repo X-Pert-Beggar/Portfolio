@@ -27,9 +27,8 @@ interface Props {
   locale?: string;
 }
 
-// Theme colors (hardcoded)
-const THEME_COLOR_LIGHT = '#ffffff';
-const THEME_COLOR_DARK = '#1a1a1a';
+// Theme color (hardcoded)
+const THEME_COLOR = '#FE5350';
 
 // Hardcoded site settings (Keystatic removed)
 const siteSettings = {
@@ -129,9 +128,8 @@ const defaultAlternate = new URL(localizePath(basePath, defaultLang), Astro.site
 <link rel="apple-touch-icon" href="/Asset/Logo/macd.jpg" />
 <link rel="manifest" href="/manifest.webmanifest" />
 
-<!-- Theme Color (light & dark mode) -->
-<meta name="theme-color" content={THEME_COLOR_LIGHT} media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content={THEME_COLOR_DARK} media="(prefers-color-scheme: dark)" />
+<!-- Theme Color -->
+<meta name="theme-color" content={THEME_COLOR} />
 
 <!-- Safari Pinned Tab -->
-<link rel="mask-icon" href="/safari-pinned-tab.svg" color={THEME_COLOR_DARK} />
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color={THEME_COLOR} />
